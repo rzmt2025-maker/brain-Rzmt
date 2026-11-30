@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | RZMT Private Digital Library{% endblock %}
+{% block content %}
+
+<!-- Hero Banner -->
+<section class="hero-banner">
+  <div class="hero-content">
+    <span class="eyebrow">ENTERPRISE DOCUMENT INTELLIGENCE</span>
+    <h1>RZMT AI Powered<br><span class="accent-text">Private Digital Library</span></h1>
+    <p class="hero-desc">
+      Upload confidential documents, index content with <strong>PostgreSQL pgvector</strong>,
+      and query knowledge using locally hosted <strong>Qwen 2.5 7B</strong> and <strong>nomic-embed-text</strong>.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('upload') }}">+ Upload New PDF</a>
+      <a class="btn btn-secondary" href="{{ url_for('chat') }}">Open AI Q&A Assistant</a>
+    </div>
+  </div>
+  <div class="hero-badge-panel">
+    <div class="system-chip">
+      <span class="chip-label">LLM Engine</span>
+      <span class="chip-val">Qwen 2.5 7B (Ollama)</span>
+    </div>
+    <div class="system-chip">
+      <span class="chip-label">Embeddings</span>
+      <span class="chip-val">nomic-embed-text (768d)</span>
+    </div>
+    <div class="system-chip">
+      <span class="chip-label">Vector Store</span>
+      <span class="chip-val">PostgreSQL + pgvector</span>
+    </div>
+    <div class="system-chip">
+      <span class="chip-label">PDF Extractor</span>
+      <span class="chip-val">PyMuPDF High-Speed Engine</span>
+    </div>
+  </div>
+</section>
+
+<!-- KPI Metrics Grid -->
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon">📄</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_docs }}</div>
+      <div class="stat-label">Indexed Documents</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📑</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_pages }}</div>
+      <div class="stat-label">Processed Pages</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🧬</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_chunks }}</div>
+      <div class="stat-label">Vector Chunks in DB</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">⚡</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ recent_chats|length }}</div>
+      <div class="stat-label">Recent Questions</div>
+    </div>
+  </div>
+</section>
+
+<!-- System Status Banner -->
+<section class="panel status-panel">
+  <div class="panel-header">
+    <h2>System & Infrastructure Health</h2>
+    <span class="panel-subtitle">Real-time status of connected cloud database and local AI services</span>
+  </div>
+  <div class="health-grid">
+    <div class="health-card {% if health.database.connected %}health-ok{% else %}health-warn{% endif %}">
+      <div class="health-title">Cloud Database</div>
+      <div class="health-detail">
+        {% if health.database.connected %}
+          <span class="badge badge-success">Online</span> {{ health.database.message }}
+        {% else %}
+          <span class="badge badge-danger">Offline</span> Connect in <code>.env</code>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="health-card {% if health.ollama.running %}health-ok{% else %}health-warn{% endif %}">
+      <div class="health-title">Ollama Local Engine</div>
+      <div class="health-detail">
+        {% if health.ollama.running %}
+          <span class="badge badge-success">Running</span> Port 11434
+        {% else %}
+          <span class="badge badge-danger">Offline</span> Start Ollama
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="health-card {% if health.models.embed.available %}health-ok{% else %}health-warn{% endif %}">
+      <div class="health-title">Embedding Model</div>
+      <div class="health-detail">
+        {% if health.models.embed.available %}
+          <span class="badge badge-success">Ready</span> {{ health.models.embed.name }}
+        {% else %}
+          <span class="badge badge-warn">Missing</span> Run <code>ollama pull {{ health.models.embed.name }}</code>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="health-card {% if health.models.llm.available %}health-ok{% else %}health-warn{% endif %}">
+      <div class="health-title">Language Model</div>
+      <div class="health-detail">
+        {% if health.models.llm.available %}
+          <span class="badge badge-success">Ready</span> {{ health.models.llm.name }}
+        {% else %}
+          <span class="badge badge-warn">Downloading/Missing</span> <code>{{ health.models.llm.name }}</code>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Dashboard Two-Column Layout -->
+<div class="grid-2col">
+  <!-- Recent Documents -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Recent Library Ingestions</h2>
+      <a class="panel-link" href="{{ url_for('documents') }}">View All →</a>
+    </div>
+    {% if documents %}
+      <div class="document-mini-list">
+        {% for doc in documents %}
+          <div class="document-item">
+            <div class="doc-file-icon">PDF</div>
+            <div class="doc-meta">
+              <strong class="doc-title">{{ doc.filename }}</strong>
+              <span class="doc-sub">{{ doc.page_count }} pages · {{ doc.chunk_count }} chunks · {{ doc.file_size|filesize }}</span>
+            </div>
+            <div class="doc-action">
+              <a class="btn-xs" href="{{ url_for('download_document', doc_id=doc.id) }}" target="_blank">View</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p class="muted">No documents uploaded yet.</p>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('upload') }}">Upload your first PDF</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Recent Q&A Activity -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Recent AI Answers</h2>
+      <a class="panel-link" href="{{ url_for('chat') }}">Go to Q&A →</a>
+    </div>
+    {% if recent_chats %}
+      <div class="chat-mini-list">
+        {% for item in recent_chats %}
+          <div class="chat-mini-item">
+            <div class="mini-question">Q: {{ item.question }}</div>
+            <div class="mini-answer">{{ item.answer[:160] }}{% if item.answer|length > 160 %}...{% endif %}</div>
+            <span class="mini-date">{{ item.created_at.strftime('%b %d, %H:%M') }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p class="muted">No questions asked yet.</p>
+        <a class="btn btn-sm btn-secondary" href="{{ url_for('chat') }}">Ask a question</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+{% endblock %}

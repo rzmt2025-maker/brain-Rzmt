@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Upload PDF | RZMT Private Digital Library{% endblock %}
+{% block content %}
+
+<div class="upload-container">
+  <section class="panel upload-panel">
+    <div class="panel-header text-center">
+      <span class="eyebrow">DOCUMENT INGESTION PIPELINE</span>
+      <h1>Upload Document to Library</h1>
+      <p class="muted">
+        Add PDF files to your private library. PyMuPDF extracts text, the semantic splitter chunks content,
+        Ollama generates 768-dim embeddings, and vectors are saved directly in Neon PostgreSQL.
+      </p>
+    </div>
+
+    <form id="uploadForm" method="POST" enctype="multipart/form-data" class="upload-form">
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-zone-icon">📥</div>
+        <div class="drop-zone-prompt">
+          <strong>Drag & drop your PDF file here</strong>
+          <span class="muted">or click to browse your computer</span>
+        </div>
+        <input type="file" id="fileInput" name="file" accept=".pdf,application/pdf" class="file-input" required>
+        <div id="fileDetails" class="file-details hidden">
+          <div class="file-details-box">
+            <span class="file-name" id="fileName">document.pdf</span>
+            <span class="file-size muted" id="fileSize">0 KB</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="upload-btn-wrap">
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-lg btn-block">
+          Ingest & Index in PostgreSQL
+        </button>
+      </div>
+
+      <!-- Loading Spinner Indicator (Visible during extraction & embedding) -->
+      <div id="loadingOverlay" class="loading-indicator hidden">
+        <div class="spinner"></div>
+        <div class="loading-status">
+          <strong id="loadingTitle">Processing Document...</strong>
+          <p id="loadingDesc" class="muted">
+            Extracting text with PyMuPDF, generating nomic-embed-text embeddings, and saving to pgvector. This may take 5–20 seconds.
+          </p>
+        </div>
+      </div>
+    </form>
+
+    <!-- Pipeline Steps Breakdown -->
+    <div class="pipeline-explainer">
+      <h3>Ingestion Pipeline Architecture</h3>
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <span class="step-num">1</span>
+          <strong>PyMuPDF Extraction</strong>
+          <p class="muted">High-fidelity text & page number extraction.</p>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-num">2</span>
+          <strong>Semantic Chunking</strong>
+          <p class="muted">800-char chunks with 150-char boundary overlap.</p>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-num">3</span>
+          <strong>Ollama Embeddings</strong>
+          <p class="muted">nomic-embed-text generates 768-dim vector arrays.</p>
+        </div>
+        <div class="pipeline-step">
+          <span class="step-num">4</span>
+          <strong>Neon pgvector</strong>
+          <p class="muted">HNSW indexing for sub-millisecond similarity search.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Sign In — BRAIN AI{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="auth-brand-icon">
+        <i data-lucide="brain"></i>
+      </div>
+      <h1 class="auth-title">Welcome back to BRAIN AI</h1>
+      <p class="auth-subtitle">Your Intelligent Knowledge Assistant</p>
+    </div>
+
+    <!-- Quick Demo Logins for Testing -->
+    <div class="demo-login-box">
+      <span class="demo-label">Quick Sign-In:</span>
+      <div class="demo-buttons">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemoUser('admin@brain.ai', 'admin123', 'admin')">
+          <i data-lucide="shield-check"></i> Sign in as Admin
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemoUser('analyst@brain.ai', 'user123', 'user')">
+          <i data-lucide="user"></i> Sign in as Employee
+        </button>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('login') }}" class="auth-form" id="loginForm">
+      <input type="hidden" name="role" id="authRole" value="user">
+
+      <div class="form-group">
+        <label for="email">Email address</label>
+        <div class="input-icon-wrap">
+          <i data-lucide="mail" class="input-icon"></i>
+          <input type="email" id="email" name="email" placeholder="name@company.com" required autocomplete="email" autofocus>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="input-icon-wrap">
+          <i data-lucide="lock" class="input-icon"></i>
+          <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+          <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility('password', this)" title="Show/hide password">
+            <i data-lucide="eye"></i>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg mt-10">
+        Sign In to BRAIN AI
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <span>Don't have an account? <a href="{{ url_for('register') }}">Create an account</a></span>
+      <div class="auth-sub-links">
+        <a href="{{ url_for('index') }}">Continue as Guest →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function fillDemoUser(email, pw, role) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = pw;
+    document.getElementById('authRole').value = role;
+    document.getElementById('loginForm').submit();
+  }
+
+  function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    const icon = btn.querySelector('i');
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.innerHTML = '<i data-lucide="eye-off"></i>';
+    } else {
+      input.type = 'password';
+      btn.innerHTML = '<i data-lucide="eye"></i>';
+    }
+    lucide.createIcons();
+  }
+</script>
+{% endblock %}

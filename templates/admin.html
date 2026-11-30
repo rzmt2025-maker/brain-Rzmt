@@ -1,0 +1,511 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — BRAIN AI{% endblock %}
+{% block body_class %}admin-app-body{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+
+  <!-- ==================== ADMIN SIDEBAR ==================== -->
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="admin-brand">
+      <div class="brand-icon-wrap">
+        <i data-lucide="brain" class="brand-icon"></i>
+      </div>
+      <div>
+        <span class="brand-title">BRAIN AI</span>
+        <span class="badge badge-primary">ADMIN CONSOLE</span>
+      </div>
+    </div>
+
+    <nav class="admin-nav">
+      <a href="#overview" class="admin-nav-link active" onclick="switchAdminTab('overview', this)">
+        <i data-lucide="layout-dashboard"></i>
+        <span>Overview</span>
+      </a>
+      <a href="#documents" class="admin-nav-link" onclick="switchAdminTab('documents', this)">
+        <i data-lucide="file-text"></i>
+        <span>Document Management</span>
+      </a>
+      <a href="#upload" class="admin-nav-link" onclick="switchAdminTab('upload', this)">
+        <i data-lucide="upload-cloud"></i>
+        <span>Upload Documents</span>
+      </a>
+      <a href="#history" class="admin-nav-link" onclick="switchAdminTab('history', this)">
+        <i data-lucide="clock"></i>
+        <span>Processing History</span>
+      </a>
+      <a href="#infrastructure" class="admin-nav-link" onclick="switchAdminTab('infrastructure', this)">
+        <i data-lucide="server"></i>
+        <span>System Health</span>
+      </a>
+    </nav>
+
+    <div class="admin-sidebar-footer">
+      <a href="{{ url_for('index') }}" class="btn-return-chat">
+        <i data-lucide="message-square"></i>
+        <span>Return to Chat</span>
+      </a>
+      <button type="button" class="admin-settings-btn" onclick="openSettingsModal()">
+        <i data-lucide="settings"></i>
+        <span>Settings</span>
+      </button>
+      <div class="admin-user-info">
+        <div class="user-avatar-sm">{{ current_user.name[:1] | upper }}</div>
+        <div class="user-info-text">
+          <span class="user-name">{{ current_user.name }}</span>
+          <span class="user-role">{{ current_user.role | capitalize }}</span>
+        </div>
+        <a href="{{ url_for('logout') }}" class="btn-logout-icon" title="Sign out">
+          <i data-lucide="log-out"></i>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN ADMIN CONTENT ==================== -->
+  <main class="admin-main">
+    <!-- Top Header -->
+    <header class="admin-header">
+      <div class="admin-header-left">
+        <h1 id="adminSectionTitle">Executive Overview</h1>
+        <p class="muted" id="adminSectionSub">Real-time repository statistics and document intelligence status.</p>
+      </div>
+
+      <div class="admin-header-right">
+        <!-- Live Status Pill -->
+        {% if health.database.connected %}
+          <div class="status-indicator-pill status-online" title="Neon PostgreSQL Online">
+            <span class="status-pulse-dot"></span>
+            <span>Neon Cloud Active</span>
+          </div>
+        {% else %}
+          <div class="status-indicator-pill status-offline" title="Database Offline">
+            <span class="status-pulse-dot"></span>
+            <span>DB Disconnected</span>
+          </div>
+        {% endif %}
+
+        <button type="button" class="btn-header-icon" onclick="toggleTheme()" title="Toggle Theme">
+          <i data-lucide="sun"></i>
+        </button>
+        <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">
+          <i data-lucide="message-square"></i>
+          <span>Open AI Chat</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="admin-content-scroll">
+
+      <!-- ==================== TAB: OVERVIEW ==================== -->
+      <section id="tabOverview" class="admin-tab-pane active">
+        <!-- KPI Metric Cards Grid -->
+        <div class="kpi-grid">
+          <!-- Total Documents -->
+          <div class="kpi-card">
+            <div class="kpi-icon-wrap icon-blue">
+              <i data-lucide="files"></i>
+            </div>
+            <div class="kpi-data">
+              <span class="kpi-value">{{ total_docs }}</span>
+              <span class="kpi-label">Total Documents</span>
+            </div>
+            <div class="kpi-footer">Ingested in Private Library</div>
+          </div>
+
+          <!-- Total Pages -->
+          <div class="kpi-card">
+            <div class="kpi-icon-wrap icon-purple">
+              <i data-lucide="book-open"></i>
+            </div>
+            <div class="kpi-data">
+              <span class="kpi-value">{{ total_pages }}</span>
+              <span class="kpi-label">Processed Pages</span>
+            </div>
+            <div class="kpi-footer">PyMuPDF High-Speed Engine</div>
+          </div>
+
+          <!-- Total Processed Chunks -->
+          <div class="kpi-card">
+            <div class="kpi-icon-wrap icon-emerald">
+              <i data-lucide="cpu"></i>
+            </div>
+            <div class="kpi-data">
+              <span class="kpi-value">{{ total_chunks }}</span>
+              <span class="kpi-label">Vector Chunks</span>
+            </div>
+            <div class="kpi-footer">768-dim pgvector HNSW</div>
+          </div>
+
+          <!-- Total Conversations -->
+          <div class="kpi-card">
+            <div class="kpi-icon-wrap icon-amber">
+              <i data-lucide="messages-square"></i>
+            </div>
+            <div class="kpi-data">
+              <span class="kpi-value">{{ total_chats }}</span>
+              <span class="kpi-label">Total Conversations</span>
+            </div>
+            <div class="kpi-footer">Qwen 2.5 7B Grounded Q&A</div>
+          </div>
+        </div>
+
+        <!-- Quick Upload Dropzone + Recent Documents Grid -->
+        <div class="dashboard-split-grid">
+          <!-- Left: Upload Widget -->
+          <div class="admin-card">
+            <div class="card-header">
+              <h2>Quick Document Ingestion</h2>
+              <span class="muted">Drag & drop a PDF document to chunk and index.</span>
+            </div>
+
+            <div class="drop-zone" id="adminQuickDropZone">
+              <i data-lucide="upload-cloud" class="drop-icon"></i>
+              <p class="drop-prompt"><strong>Click to browse</strong> or drag & drop PDF</p>
+              <span class="drop-limit">Maximum 50 MB · PyMuPDF Extraction</span>
+              <input type="file" id="adminQuickFileInput" accept=".pdf" class="file-input-hidden">
+            </div>
+
+            <div id="adminQuickFilePreview" class="file-preview-card hidden">
+              <i data-lucide="file-text" class="preview-icon"></i>
+              <div class="preview-meta">
+                <strong id="adminQuickFileName">document.pdf</strong>
+                <span id="adminQuickFileSize" class="muted">0 KB</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="adminQuickUploadBtn" onclick="submitQuickUpload()">
+                <i data-lucide="arrow-up"></i> Ingest Now
+              </button>
+            </div>
+
+            <!-- Ingestion Progress Bar -->
+            <div id="adminUploadProgress" class="upload-progress-box hidden">
+              <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" id="adminProgressBar"></div>
+              </div>
+              <span class="progress-status-text" id="adminProgressText">Extracting with PyMuPDF & generating 768d embeddings...</span>
+            </div>
+          </div>
+
+          <!-- Right: System Infrastructure Health -->
+          <div class="admin-card">
+            <div class="card-header">
+              <h2>Infrastructure Health</h2>
+              <span class="muted">Real-time status of connected cloud and local AI services.</span>
+            </div>
+
+            <div class="health-stack">
+              <div class="health-row">
+                <div class="health-icon-box">
+                  <i data-lucide="database"></i>
+                </div>
+                <div class="health-info">
+                  <strong>Neon PostgreSQL & pgvector</strong>
+                  <span class="muted">{{ health.database.message }}</span>
+                </div>
+                <div>
+                  {% if health.database.connected %}
+                    <span class="badge badge-success">ONLINE</span>
+                  {% else %}
+                    <span class="badge badge-danger">OFFLINE</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="health-row">
+                <div class="health-icon-box">
+                  <i data-lucide="cpu"></i>
+                </div>
+                <div class="health-info">
+                  <strong>Ollama Local Engine</strong>
+                  <span class="muted">Local Port 11434</span>
+                </div>
+                <div>
+                  {% if health.ollama.running %}
+                    <span class="badge badge-success">ACTIVE</span>
+                  {% else %}
+                    <span class="badge badge-danger">OFFLINE</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="health-row">
+                <div class="health-icon-box">
+                  <i data-lucide="sparkles"></i>
+                </div>
+                <div class="health-info">
+                  <strong>Qwen 2.5 7B Language Model</strong>
+                  <span class="muted">Context Grounded Generation</span>
+                </div>
+                <div>
+                  {% if health.models.llm.available %}
+                    <span class="badge badge-success">LOADED</span>
+                  {% else %}
+                    <span class="badge badge-warn">MISSING</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="health-row">
+                <div class="health-icon-box">
+                  <i data-lucide="binary"></i>
+                </div>
+                <div class="health-info">
+                  <strong>nomic-embed-text</strong>
+                  <span class="muted">768-dimensional dense vectors</span>
+                </div>
+                <div>
+                  {% if health.models.embed.available %}
+                    <span class="badge badge-success">READY</span>
+                  {% else %}
+                    <span class="badge badge-warn">MISSING</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: DOCUMENTS ==================== -->
+      <section id="tabDocuments" class="admin-tab-pane">
+        <div class="admin-card">
+          <div class="table-header-bar">
+            <div>
+              <h2>Document Repository</h2>
+              <span class="muted">Manage ingested enterprise PDF documents and vector indexes.</span>
+            </div>
+            <div class="table-actions">
+              <input type="text" placeholder="Filter documents..." class="table-filter-input" oninput="filterDocumentTable(this.value)">
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchAdminTab('upload')">
+                <i data-lucide="plus"></i> Ingest New PDF
+              </button>
+            </div>
+          </div>
+
+          {% if documents %}
+            <div class="table-responsive">
+              <table class="modern-table" id="documentsTable">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Size</th>
+                    <th>Pages</th>
+                    <th>Vector Chunks</th>
+                    <th>Uploaded</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for doc in documents %}
+                    <tr id="docRow{{ doc.id }}">
+                      <td>
+                        <div class="doc-title-cell">
+                          <div class="doc-badge-icon">PDF</div>
+                          <div>
+                            <strong class="doc-name">{{ doc.filename }}</strong>
+                            {% if doc.title and doc.title != doc.filename %}
+                              <span class="doc-sub">{{ doc.title }}</span>
+                            {% endif %}
+                          </div>
+                        </div>
+                      </td>
+                      <td class="muted">{{ doc.file_size|filesize }}</td>
+                      <td><span class="badge badge-neutral">{{ doc.page_count }}</span></td>
+                      <td><span class="badge badge-subtle">{{ doc.chunk_count }} chunks</span></td>
+                      <td class="muted">{{ doc.uploaded_at.strftime('%b %d, %Y %H:%M') }}</td>
+                      <td>
+                        <span class="badge badge-success">INDEXED</span>
+                      </td>
+                      <td class="text-right">
+                        <div class="action-buttons-group">
+                          <a href="{{ url_for('download_document', doc_id=doc.id) }}" target="_blank" class="btn-table-action" title="Preview / Download">
+                            <i data-lucide="eye"></i>
+                          </a>
+                          <a href="{{ url_for('index') }}" class="btn-table-action" title="Query in Chat">
+                            <i data-lucide="message-square"></i>
+                          </a>
+                          <form action="{{ url_for('delete_document', doc_id=doc.id) }}" method="POST" class="inline-delete-form" onsubmit="return confirm('Are you sure you want to delete this document and all its indexed vector chunks from pgvector?');">
+                            <button type="submit" class="btn-table-action action-delete" title="Delete document">
+                              <i data-lucide="trash-2"></i>
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="table-empty-state">
+              <i data-lucide="inbox" class="empty-icon"></i>
+              <h3>No documents in library</h3>
+              <p class="muted">Upload your first PDF document to start building your private knowledge base.</p>
+              <button type="button" class="btn btn-primary" onclick="switchAdminTab('upload')">
+                <i data-lucide="upload-cloud"></i> Upload Document Now
+              </button>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- ==================== TAB: UPLOAD ==================== -->
+      <section id="tabUpload" class="admin-tab-pane">
+        <div class="admin-card max-w-700 mx-auto">
+          <div class="card-header text-center">
+            <div class="icon-circle mx-auto">
+              <i data-lucide="upload-cloud"></i>
+            </div>
+            <h2>Ingest New Document</h2>
+            <p class="muted">
+              Add PDF documents to your enterprise library. PyMuPDF extracts text, the semantic splitter chunks content,
+              Ollama generates 768-dim embeddings, and vectors are saved directly in Neon PostgreSQL.
+            </p>
+          </div>
+
+          <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data" id="fullUploadForm">
+            <div class="drop-zone large-drop" id="fullDropZone">
+              <i data-lucide="file-up" class="drop-icon"></i>
+              <p class="drop-prompt"><strong>Drag and drop PDF document here</strong> or click to browse</p>
+              <span class="drop-limit">Supports standard PDF files up to 50 MB</span>
+              <input type="file" id="fullFileInput" name="file" accept=".pdf" class="file-input-hidden" required>
+            </div>
+
+            <div id="fullFileDetails" class="file-preview-card hidden">
+              <i data-lucide="file-check" class="preview-icon"></i>
+              <div class="preview-meta">
+                <strong id="fullFileName">document.pdf</strong>
+                <span id="fullFileSize" class="muted">0 KB</span>
+              </div>
+              <button type="button" class="btn-remove-file" onclick="resetFullUpload()">×</button>
+            </div>
+
+            <button type="submit" id="fullSubmitBtn" class="btn btn-primary btn-block btn-lg mt-20">
+              <i data-lucide="cpu"></i>
+              <span>Ingest & Index in PostgreSQL</span>
+            </button>
+          </form>
+
+          <!-- Ingestion Pipeline Breakdown -->
+          <div class="pipeline-card mt-30">
+            <h3>Ingestion Architecture</h3>
+            <div class="pipeline-steps-grid">
+              <div class="step-item">
+                <div class="step-badge">1</div>
+                <strong>PyMuPDF</strong>
+                <span>Layout & page extraction</span>
+              </div>
+              <div class="step-item">
+                <div class="step-badge">2</div>
+                <strong>Semantic Splitter</strong>
+                <span>800c chunk / 150c overlap</span>
+              </div>
+              <div class="step-item">
+                <div class="step-badge">3</div>
+                <strong>nomic-embed-text</strong>
+                <span>768-dim dense embeddings</span>
+              </div>
+              <div class="step-item">
+                <div class="step-badge">4</div>
+                <strong>Neon pgvector</strong>
+                <span>HNSW index for cosine search</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: HISTORY ==================== -->
+      <section id="tabHistory" class="admin-tab-pane">
+        <div class="admin-card">
+          <div class="card-header">
+            <h2>Recent Q&A Activity & Audit Trail</h2>
+            <span class="muted">History of user questions and grounded responses synthesized by Qwen 2.5.</span>
+          </div>
+
+          {% if recent_chats %}
+            <div class="history-audit-list">
+              {% for chat in recent_chats %}
+                <div class="audit-item">
+                  <div class="audit-top">
+                    <strong class="audit-q"><i data-lucide="help-circle"></i> {{ chat.question }}</strong>
+                    <span class="audit-time">{{ chat.created_at.strftime('%b %d, %Y at %I:%M %p') }}</span>
+                  </div>
+                  <p class="audit-a">{{ chat.answer }}</p>
+                  {% if chat.sources %}
+                    <div class="audit-sources">
+                      <span class="muted font-12">Referenced Sources:</span>
+                      {% for src in chat.sources %}
+                        <span class="badge badge-neutral">{{ src.filename }} (p.{{ src.page }})</span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="table-empty-state">
+              <i data-lucide="message-square" class="empty-icon"></i>
+              <h3>No question history recorded yet</h3>
+              <p class="muted">Conversations with the AI will appear here for auditing.</p>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- ==================== TAB: INFRASTRUCTURE ==================== -->
+      <section id="tabInfrastructure" class="admin-tab-pane">
+        <div class="admin-card">
+          <div class="card-header">
+            <h2>System Health & Diagnostics</h2>
+            <span class="muted">Detailed diagnostic diagnostics of all integrated platform components.</span>
+          </div>
+
+          <div class="diagnostics-grid">
+            <div class="diag-card">
+              <div class="diag-header">
+                <i data-lucide="database"></i>
+                <h3>Cloud PostgreSQL</h3>
+              </div>
+              <div class="diag-body">
+                <div class="diag-line"><strong>Provider:</strong> Neon Serverless PostgreSQL</div>
+                <div class="diag-line"><strong>Extension:</strong> pgvector v0.8.7 Enabled</div>
+                <div class="diag-line"><strong>Indexing:</strong> HNSW (vector_cosine_ops)</div>
+                <div class="diag-line"><strong>Status:</strong> <span class="badge badge-success">Connected</span></div>
+              </div>
+            </div>
+
+            <div class="diag-card">
+              <div class="diag-header">
+                <i data-lucide="cpu"></i>
+                <h3>Ollama Local AI</h3>
+              </div>
+              <div class="diag-body">
+                <div class="diag-line"><strong>Host URL:</strong> {{ config.OLLAMA_URL }}</div>
+                <div class="diag-line"><strong>Language Model:</strong> {{ config.OLLAMA_MODEL }}</div>
+                <div class="diag-line"><strong>Embedding Model:</strong> {{ config.OLLAMA_EMBED_MODEL }}</div>
+                <div class="diag-line"><strong>Status:</strong> <span class="badge badge-success">Online</span></div>
+              </div>
+            </div>
+
+            <div class="diag-card">
+              <div class="diag-header">
+                <i data-lucide="settings-2"></i>
+                <h3>RAG Hyperparameters</h3>
+              </div>
+              <div class="diag-body">
+                <div class="diag-line"><strong>Chunk Size:</strong> {{ config.CHUNK_SIZE }} characters</div>
+                <div class="diag-line"><strong>Chunk Overlap:</strong> {{ config.CHUNK_OVERLAP }} characters</div>
+                <div class="diag-line"><strong>Top K Retrieval:</strong> {{ config.TOP_K_RETRIEVAL }} passages</div>
+                <div class="diag-line"><strong>Embedding Dim:</strong> 768 dimensions</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+{% endblock %}

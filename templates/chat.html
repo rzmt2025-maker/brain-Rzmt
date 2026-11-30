@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}BRAIN AI — Conversational AI Assistant{% endblock %}
+{% block body_class %}chat-app-body gemini-theme{% endblock %}
+
+{% block content %}
+<div class="chat-layout-wrapper" id="chatApp">
+
+  <!-- Mobile Sidebar Backdrop Overlay -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
+
+  <!-- ==================== LEFT COLLAPSIBLE SIDEBAR ==================== -->
+  <aside class="chat-sidebar" id="chatSidebar">
+    <div class="sidebar-top">
+      <!-- Brand & Logo -->
+      <div class="sidebar-brand">
+        <div class="brand-brand-info">
+          <div class="brand-icon-wrap gemini-sparkle-wrap">
+            <i data-lucide="sparkles" class="brand-icon gemini-sparkle"></i>
+          </div>
+          <div class="brand-text-wrap">
+            <span class="brand-title">BRAIN AI</span>
+            <span class="brand-sub">Local Ollama</span>
+          </div>
+        </div>
+        <!-- Mobile Sidebar Dismiss Button -->
+        <button type="button" class="btn-sidebar-close-mobile" onclick="toggleSidebar(false)" title="Close Sidebar" aria-label="Close Sidebar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <!-- New Chat Button -->
+      <button type="button" class="btn-new-chat gemini-btn-new" onclick="startNewChat()">
+        <i data-lucide="plus"></i>
+        <span>New Chat</span>
+        <kbd class="shortcut-kbd">⌘K</kbd>
+      </button>
+
+      <!-- History Search Bar -->
+      <div class="history-search-wrap">
+        <i data-lucide="search" class="search-icon"></i>
+        <input
+          type="text"
+          id="historySearchInput"
+          placeholder="Search chats..."
+          oninput="filterHistory(this.value)"
+          autocomplete="off"
+        >
+        <button type="button" class="search-clear-btn hidden" id="searchClearBtn" onclick="clearHistorySearch()">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Grouped Conversations Scroll Area -->
+    <div class="sidebar-history-scroll" id="historyContainer">
+      <!-- Section: Today -->
+      <div class="history-section" id="sectionToday" {% if not grouped_chats.today %}style="display:none;"{% endif %}>
+        <div class="history-section-title">Today</div>
+        <ul class="history-list" id="listToday">
+          {% for chat in grouped_chats.today %}
+            <li class="history-item" data-id="{{ chat.id }}" onclick="loadConversation('{{ chat.id }}')">
+              <i data-lucide="message-square" class="item-icon"></i>
+              <span class="item-text" title="{{ chat.question }}">{{ chat.question }}</span>
+              <button type="button" class="item-delete-btn" onclick="deleteConversation(event, '{{ chat.id }}')" title="Delete conversation">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Section: Previous 7 Days -->
+      <div class="history-section" id="sectionPrevious7Days" {% if not grouped_chats.previous_7_days %}style="display:none;"{% endif %}>
+        <div class="history-section-title">Previous 7 Days</div>
+        <ul class="history-list" id="listPrevious7Days">
+          {% for chat in grouped_chats.previous_7_days %}
+            <li class="history-item" data-id="{{ chat.id }}" onclick="loadConversation('{{ chat.id }}')">
+              <i data-lucide="message-square" class="item-icon"></i>
+              <span class="item-text" title="{{ chat.question }}">{{ chat.question }}</span>
+              <button type="button" class="item-delete-btn" onclick="deleteConversation(event, '{{ chat.id }}')" title="Delete conversation">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Section: Older -->
+      <div class="history-section" id="sectionOlder" {% if not grouped_chats.older %}style="display:none;"{% endif %}>
+        <div class="history-section-title">Older</div>
+        <ul class="history-list" id="listOlder">
+          {% for chat in grouped_chats.older %}
+            <li class="history-item" data-id="{{ chat.id }}" onclick="loadConversation('{{ chat.id }}')">
+              <i data-lucide="message-square" class="item-icon"></i>
+              <span class="item-text" title="{{ chat.question }}">{{ chat.question }}</span>
+              <button type="button" class="item-delete-btn" onclick="deleteConversation(event, '{{ chat.id }}')" title="Delete conversation">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Empty History State -->
+      <div class="history-empty {% if grouped_chats.today or grouped_chats.previous_7_days or grouped_chats.older %}hidden{% endif %}" id="historyEmpty">
+        <i data-lucide="message-square-dashed"></i>
+        <span>No conversation history</span>
+      </div>
+    </div>
+
+    <!-- Sidebar Bottom / User Profile & Navigation -->
+    <div class="sidebar-footer">
+      <button type="button" class="sidebar-nav-item" onclick="openSettingsModal()" title="Settings & Theme">
+        <i data-lucide="settings"></i>
+        <span>Settings & Theme</span>
+      </button>
+
+      <!-- User Profile Card -->
+      <div class="sidebar-user-card">
+        <div class="user-avatar-sm">
+          {{ current_user.name[:1] | upper }}
+        </div>
+        <div class="user-info-text">
+          <span class="user-name">{{ current_user.name }}</span>
+          <span class="user-role">{{ current_user.role | capitalize }}</span>
+        </div>
+        <a href="{{ url_for('logout') }}" class="btn-logout-icon" title="Sign out">
+          <i data-lucide="log-out"></i>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN CHAT CONTAINER ==================== -->
+  <main class="chat-main" id="chatMain">
+
+    <!-- Top Minimal Navigation Header -->
+    <header class="chat-header gemini-header">
+      <div class="header-left">
+        <!-- Sidebar Toggle -->
+        <button type="button" class="btn-header-icon" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar">
+          <i data-lucide="panel-left"></i>
+        </button>
+
+        <!-- Model Pill -->
+        <div class="model-badge-pill gemini-model-pill" title="Local Ollama Qwen 2.5:3b">
+          <span class="status-pulse-dot"></span>
+          <span class="model-name">Ollama Qwen 2.5:3b</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Live Ollama Terminal Status Button -->
+        <button type="button" class="ollama-terminal-pill-btn" id="terminalToggleBtn" onclick="toggleOllamaTerminal()" title="Toggle Ollama Live Terminal Console">
+          <span class="terminal-dot pulse-green"></span>
+          <i data-lucide="terminal"></i>
+          <span class="terminal-btn-text">Ollama Terminal</span>
+        </button>
+
+        <!-- Theme Mode Toggle -->
+        <button type="button" class="btn-header-icon" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
+          <i data-lucide="sun" id="headerThemeIcon"></i>
+        </button>
+
+        <!-- New Chat Header Button -->
+        <button type="button" class="btn-header-icon" onclick="startNewChat()" title="Start New Chat">
+          <i data-lucide="square-pen"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Messages Area -->
+    <div class="chat-messages-container gemini-messages-container" id="chatMessages">
+
+      <!-- ==================== GEMINI WELCOME SCREEN ==================== -->
+      <div class="welcome-screen gemini-welcome" id="welcomeScreen">
+        <div class="welcome-hero gemini-hero">
+          <h1 class="welcome-title gemini-gradient-title">
+            Hello, {{ current_user.name.split()[0] if current_user.name else 'there' }}
+          </h1>
+          <p class="welcome-subtitle gemini-sub">How can I help you today?</p>
+        </div>
+
+        <!-- 4 Clean Conversational Suggestion Chips -->
+        <div class="suggestion-grid gemini-suggestion-grid">
+          <div class="suggestion-card gemini-card" onclick="triggerSuggestion('Explain quantum computing in simple terms with an everyday analogy.')">
+            <div class="card-icon-wrap gemini-icon-blue">
+              <i data-lucide="lightbulb"></i>
+            </div>
+            <div class="card-text">
+              <strong>Explain a concept</strong>
+              <span>Break down complex ideas simply</span>
+            </div>
+          </div>
+
+          <div class="suggestion-card gemini-card" onclick="triggerSuggestion('Write a clean Python script to parse JSON and calculate statistics.')">
+            <div class="card-icon-wrap gemini-icon-purple">
+              <i data-lucide="code-2"></i>
+            </div>
+            <div class="card-text">
+              <strong>Write & debug code</strong>
+              <span>Generate functions, scripts, or debug logic</span>
+            </div>
+          </div>
+
+          <div class="suggestion-card gemini-card" onclick="triggerSuggestion('Draft a polite follow-up email to a colleague requesting an update on our project.')">
+            <div class="card-icon-wrap gemini-icon-teal">
+              <i data-lucide="pen-tool"></i>
+            </div>
+            <div class="card-text">
+              <strong>Draft text & emails</strong>
+              <span>Write professional messages or articles</span>
+            </div>
+          </div>
+
+          <div class="suggestion-card gemini-card" onclick="triggerSuggestion('Brainstorm 5 creative project ideas for an AI-powered productivity tool.')">
+            <div class="card-icon-wrap gemini-icon-amber">
+              <i data-lucide="sparkles"></i>
+            </div>
+            <div class="card-text">
+              <strong>Brainstorm ideas</strong>
+              <span>Generate creative solutions and strategies</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Chat Messages Stream -->
+      <div class="messages-stream gemini-stream" id="messagesStream"></div>
+
+      <!-- Thinking Indicator -->
+      <div class="thinking-row hidden" id="thinkingIndicator">
+        <div class="gemini-sparkle-badge pulse-glow">
+          <i data-lucide="sparkles"></i>
+        </div>
+        <div class="thinking-bubble gemini-thinking-bubble">
+          <div class="typing-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <span class="thinking-label" id="thinkingStatusText">Generating response with Ollama...</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ==================== MINIMAL PROMPT BAR ==================== -->
+    <div class="chat-input-wrapper gemini-input-wrapper">
+      <div class="chat-input-container gemini-input-container">
+
+        <!-- Floating Capsule Form -->
+        <form id="chatForm" class="chat-form gemini-capsule-form" action="javascript:void(0);" onsubmit="event.preventDefault(); handleChatSubmit(event);">
+          <div class="gemini-capsule-card">
+
+            <!-- Textarea -->
+            <textarea
+              id="chatTextarea"
+              class="chat-textarea gemini-textarea"
+              placeholder="Message BRAIN AI..."
+              rows="1"
+              required
+              onkeydown="handleTextareaKeydown(event)"
+              oninput="autoResizeTextarea(this); updateSendButtonState();"
+            ></textarea>
+
+            <!-- Action Buttons -->
+            <div class="gemini-input-actions">
+              <!-- Live Terminal Toggle shortcut -->
+              <button
+                type="button"
+                class="btn-prompt-tool"
+                onclick="toggleOllamaTerminal()"
+                title="View Ollama live terminal logs"
+              >
+                <i data-lucide="terminal"></i>
+              </button>
+
+              <!-- Send Button -->
+              <button type="submit" id="sendBtn" class="btn-send gemini-send-btn" title="Send message (Enter)">
+                <i data-lucide="arrow-up"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <p class="chat-disclaimer gemini-disclaimer">
+          BRAIN AI is powered by local <strong>Ollama (Qwen 2.5:3b)</strong>. Private, fast & running on your machine.
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== OLLAMA LIVE TERMINAL CONSOLE DRAWER ==================== -->
+    <div class="ollama-terminal-drawer hidden" id="ollamaTerminalDrawer">
+      <div class="terminal-drawer-header">
+        <div class="terminal-header-title">
+          <span class="terminal-indicator pulse-green"></span>
+          <i data-lucide="terminal" class="terminal-icon"></i>
+          <span class="terminal-title-text">OLLAMA LIVE ENGINE CONSOLE</span>
+          <span class="terminal-sub-badge">http://localhost:11434</span>
+        </div>
+        <div class="terminal-header-actions">
+          <button type="button" class="btn-term-action" onclick="pingOllamaServer()" title="Ping Ollama server">
+            <i data-lucide="activity"></i>
+            <span>Ping</span>
+          </button>
+          <button type="button" class="btn-term-action" onclick="clearTerminalLogs()" title="Clear console output">
+            <i data-lucide="eraser"></i>
+            <span>Clear</span>
+          </button>
+          <button type="button" class="btn-term-close" onclick="toggleOllamaTerminal(false)" title="Close Terminal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="terminal-console-body" id="terminalConsoleBody">
+        <div class="term-line term-dim"># BRAIN AI Ollama Terminal Bridge v2.0</div>
+        <div class="term-line term-dim"># Connected to Ollama on http://localhost:11434</div>
+        <div class="term-line term-success">[OK] Engine: Ollama Local Server (Qwen 2.5:3b)</div>
+        <div class="term-line term-cyan">[OK] Mode: Natural Conversational AI Chatbot</div>
+        <div class="term-line term-info">[READY] Ready for your questions!</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+{% endblock %}

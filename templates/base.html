@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>{% block title %}BRAIN AI — Your Intelligent Knowledge Assistant{% endblock %}</title>
+
+  <!-- Prevent Theme Flash -->
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('brain_ai_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Marked.js (Markdown Rendering) & DOMPurify (Sanitization) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+
+  <!-- Highlight.js for Syntax Highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" id="highlightTheme">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <!-- Application Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2.4">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+  <!-- Toast Notification System -->
+  <div id="toastContainer" class="toast-container" aria-live="polite">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="toast toast-{{ category }}" role="alert">
+            <i data-lucide="{% if category == 'success' %}check-circle{% elif category == 'error' %}alert-circle{% else %}info{% endif %}"></i>
+            <span class="toast-text">{{ message }}</span>
+            <button class="toast-close" onclick="this.parentElement.remove()" aria-label="Close">×</button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Main View Block -->
+  {% block content %}{% endblock %}
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <i data-lucide="settings" class="modal-icon"></i>
+          <h2 id="settingsTitle">Settings & Preferences</h2>
+        </div>
+        <button class="modal-close-btn" onclick="closeSettingsModal()" aria-label="Close settings">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Appearance -->
+        <div class="settings-section">
+          <h3>Appearance</h3>
+          <div class="settings-row">
+            <div>
+              <strong>Theme Mode</strong>
+              <p class="muted">Switch between dark and light workspace interface.</p>
+            </div>
+            <div class="theme-toggle-group">
+              <button type="button" class="theme-btn" id="themeDarkBtn" onclick="setTheme('dark')">
+                <i data-lucide="moon"></i> Dark
+              </button>
+              <button type="button" class="theme-btn" id="themeLightBtn" onclick="setTheme('light')">
+                <i data-lucide="sun"></i> Light
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Engine Specs -->
+        <div class="settings-section">
+          <h3>AI Architecture & Models</h3>
+          <div class="spec-grid">
+            <div class="spec-item">
+              <span class="spec-label">Language Model</span>
+              <span class="spec-val">Qwen 2.5 7B (Ollama Local)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Embedding Model</span>
+              <span class="spec-val">nomic-embed-text (768d)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Vector Database</span>
+              <span class="spec-val">Neon PostgreSQL (pgvector HNSW)</span>
+            </div>
+            <div class="spec-item">
+              <span class="spec-label">Document Ingestion</span>
+              <span class="spec-val">PyMuPDF High-Speed Engine</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Profile Info -->
+        <div class="settings-section">
+          <h3>Current Session</h3>
+          <div class="session-info-box">
+            <div class="user-avatar-lg">
+              {{ current_user.name[:1] | upper }}
+            </div>
+            <div class="session-details">
+              <strong>{{ current_user.name }}</strong>
+              <span class="muted">{{ current_user.email }}</span>
+              <span class="badge badge-primary">{{ current_user.role | upper }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="settings-section">
+          <h3>Conversation Data</h3>
+          <div class="settings-row">
+            <div>
+              <strong>Clear Chat History</strong>
+              <p class="muted">Erase all previous Q&A history from the library database.</p>
+            </div>
+            <button type="button" class="btn btn-danger-outline" onclick="confirmClearHistory()">
+              <i data-lucide="trash-2"></i> Clear History
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeSettingsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script src="{{ url_for('static', filename='js/script.js') }}?v=2.4"></script>
+</body>
+</html>
